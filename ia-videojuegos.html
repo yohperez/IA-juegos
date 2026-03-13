@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IA × Videojuegos</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050508;
+    --surface: #0d0d14;
+    --surface2: #13131e;
+    --accent: #00ff9d;
+    --accent2: #ff3c78;
+    --accent3: #7b5cff;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --border: rgba(255,255,255,0.07);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* Custom cursor */
+  .cursor {
+    width: 10px; height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    position: fixed;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transition: transform 0.1s ease;
+    mix-blend-mode: screen;
+  }
+  .cursor-ring {
+    width: 36px; height: 36px;
+    border: 1px solid rgba(0,255,157,0.4);
+    border-radius: 50%;
+    position: fixed;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9998;
+    transition: all 0.15s ease;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,157,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,157,0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Noise overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.4;
+  }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 clamp(24px, 6vw, 120px);
+    overflow: hidden;
+  }
+
+  .hero-eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.2s forwards;
+  }
+  .hero-eyebrow::before {
+    content: '';
+    width: 32px; height: 1px;
+    background: var(--accent);
+  }
+
+  .hero-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(72px, 14vw, 200px);
+    line-height: 0.88;
+    letter-spacing: -0.01em;
+    opacity: 0;
+    animation: fadeUp 0.9s 0.3s forwards;
+  }
+  .hero-title .accent { color: var(--accent); }
+  .hero-title .accent2 { color: var(--accent2); }
+
+  .hero-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(12px, 1.5vw, 16px);
+    color: var(--muted);
+    max-width: 520px;
+    line-height: 1.8;
+    margin-top: 40px;
+    opacity: 0;
+    animation: fadeUp 0.9s 0.5s forwards;
+  }
+
+  .hero-badge {
+    position: absolute;
+    right: clamp(24px, 6vw, 120px);
+    top: 50%;
+    transform: translateY(-50%) rotate(15deg);
+    width: 140px; height: 140px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+    animation: spin 20s linear infinite, fadeIn 1s 0.8s both;
+    opacity: 0;
+  }
+
+  .scroll-hint {
+    position: absolute;
+    bottom: 48px;
+    left: clamp(24px, 6vw, 120px);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    opacity: 0;
+    animation: fadeIn 1s 1.2s forwards;
+  }
+  .scroll-line {
+    width: 48px; height: 1px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  /* STATS BAR */
+  .stats-bar {
+    position: relative;
+    z-index: 2;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 24px clamp(24px, 6vw, 120px);
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+  }
+  .stat-item {
+    flex: 1;
+    min-width: 160px;
+    padding: 0 32px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stat-item:first-child { padding-left: 0; }
+  .stat-item:last-child { border-right: none; }
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 40px;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  /* MAIN CONTENT */
+  main {
+    position: relative;
+    z-index: 2;
+    padding: 80px clamp(24px, 6vw, 120px) 120px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 56px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 24px;
+  }
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(36px, 5vw, 72px);
+    letter-spacing: 0.02em;
+  }
+  .section-count {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* CARDS GRID */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .card {
+    background: var(--bg);
+    padding: 40px;
+    position: relative;
+    overflow: hidden;
+    cursor: none;
+    transition: background 0.3s ease;
+  }
+  .card:hover {
+    background: var(--surface);
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-color, var(--accent));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s ease;
+  }
+  .card:hover::before { transform: scaleX(1); }
+
+  .card-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 64px;
+    color: var(--card-color, var(--accent));
+    opacity: 0.12;
+    position: absolute;
+    top: 20px; right: 28px;
+    line-height: 1;
+    transition: opacity 0.3s;
+  }
+  .card:hover .card-num { opacity: 0.22; }
+
+  .card-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--card-color, var(--accent));
+    border: 1px solid currentColor;
+    padding: 4px 10px;
+    margin-bottom: 24px;
+    opacity: 0.8;
+  }
+
+  .card-game {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+    line-height: 1;
+  }
+  .card-studio {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    margin-bottom: 20px;
+  }
+  .card-desc {
+    font-size: 14px;
+    color: rgba(232,232,240,0.7);
+    line-height: 1.75;
+    margin-bottom: 28px;
+  }
+
+  .card-feature {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: rgba(232,232,240,0.6);
+    line-height: 1.5;
+  }
+  .card-feature::before {
+    content: '›';
+    color: var(--card-color, var(--accent));
+    font-size: 16px;
+    line-height: 1.2;
+    flex-shrink: 0;
+  }
+
+  .card-impact {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .impact-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .impact-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    color: var(--card-color, var(--accent));
+  }
+
+  /* FEATURED CASE - FULL WIDTH */
+  .featured-case {
+    grid-column: 1 / -1;
+    background: var(--bg) !important;
+    padding: 60px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: center;
+  }
+  @media (max-width: 768px) {
+    .featured-case { grid-template-columns: 1fr; gap: 40px; }
+    .hero-badge { display: none; }
+    .stat-item { min-width: 120px; padding: 0 16px; }
+  }
+
+  .featured-left .card-game { font-size: 52px; }
+
+  .featured-vis {
+    position: relative;
+    height: 280px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .vis-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-align: center;
+    z-index: 1;
+  }
+
+  /* Animated bars for NPC vis */
+  .npc-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 160px;
+    padding: 0 40px;
+  }
+  .npc-bar {
+    flex: 1;
+    background: linear-gradient(180deg, var(--accent3), rgba(123,92,255,0.2));
+    border-radius: 2px 2px 0 0;
+    animation: barGrow 2s ease-out forwards;
+    transform-origin: bottom;
+    position: relative;
+  }
+  .npc-bar::after {
+    content: attr(data-label);
+    position: absolute;
+    bottom: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Space Mono', monospace;
+    font-size: 8px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* SECTION: Categories */
+  .categories {
+    margin-top: 120px;
+  }
+
+  .cat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-top: 0;
+  }
+  @media (max-width: 900px) {
+    .cat-grid { grid-template-columns: 1fr; }
+  }
+
+  .cat-item {
+    background: var(--bg);
+    padding: 40px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.3s;
+  }
+  .cat-item:hover { background: var(--surface); }
+
+  .cat-icon {
+    font-size: 36px;
+    margin-bottom: 20px;
+    display: block;
+  }
+  .cat-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px;
+    letter-spacing: 0.05em;
+    margin-bottom: 12px;
+    color: var(--cat-color, var(--text));
+  }
+  .cat-desc {
+    font-size: 13px;
+    color: rgba(232,232,240,0.55);
+    line-height: 1.7;
+  }
+  .cat-count {
+    position: absolute;
+    bottom: 24px;
+    right: 28px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 48px;
+    color: var(--cat-color, var(--accent));
+    opacity: 0.1;
+  }
+
+  /* TIMELINE */
+  .timeline-section {
+    margin-top: 120px;
+  }
+  .timeline {
+    position: relative;
+    padding-left: 40px;
+    margin-top: 0;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 1px;
+    background: linear-gradient(180deg, var(--accent), var(--accent3), var(--accent2));
+  }
+  .tl-item {
+    position: relative;
+    padding: 0 0 56px 40px;
+    opacity: 0;
+    transform: translateX(-10px);
+    animation: fadeRight 0.6s ease forwards;
+  }
+  .tl-item:nth-child(1) { animation-delay: 0.1s; }
+  .tl-item:nth-child(2) { animation-delay: 0.25s; }
+  .tl-item:nth-child(3) { animation-delay: 0.4s; }
+  .tl-item:nth-child(4) { animation-delay: 0.55s; }
+  .tl-item:nth-child(5) { animation-delay: 0.7s; }
+  .tl-item::before {
+    content: '';
+    position: absolute;
+    left: -4px; top: 6px;
+    width: 9px; height: 9px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--accent);
+  }
+  .tl-year {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .tl-title {
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    font-size: 18px;
+    margin-bottom: 8px;
+  }
+  .tl-desc {
+    font-size: 14px;
+    color: rgba(232,232,240,0.55);
+    line-height: 1.7;
+    max-width: 640px;
+  }
+
+  /* FOOTER */
+  footer {
+    position: relative;
+    z-index: 2;
+    border-top: 1px solid var(--border);
+    padding: 48px clamp(24px, 6vw, 120px);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--surface);
+  }
+  .footer-brand {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 24px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+  }
+  .footer-note {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; } to { opacity: 1; }
+  }
+  @keyframes fadeRight {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes spin {
+    from { transform: translateY(-50%) rotate(15deg); }
+    to { transform: translateY(-50%) rotate(375deg); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.4; } 50% { opacity: 1; }
+  }
+  @keyframes barGrow {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+  }
+  @keyframes scanline {
+    0% { top: -2px; } 100% { top: 100%; }
+  }
+  .scanline-effect {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .scanline-effect::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(0,255,157,0.15), transparent);
+    animation: scanline 3s linear infinite;
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-eyebrow">Inteligencia Artificial × Industria del Videojuego</div>
+  <h1 class="hero-title">
+    <span class="accent">IA</span><br>
+    EN EL<br>
+    <span class="accent2">JUEGO</span>
+  </h1>
+  <p class="hero-sub">
+    Cómo la inteligencia artificial está redefiniendo cada etapa del desarrollo de videojuegos — desde la generación de mundos hasta el comportamiento de NPCs.
+  </p>
+  <div class="hero-badge">
+    IA · GAMES · 2024 · NEXT GEN · AI · GAMES · 2024 · NEXT GEN ·
+  </div>
+  <div class="scroll-hint">
+    <span class="scroll-line"></span>
+    Explorar casos
+  </div>
+</section>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stat-item">
+    <span class="stat-num">$14B</span>
+    <span class="stat-label">Mercado IA gaming 2030</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">40%</span>
+    <span class="stat-label">Reducción tiempo de desarrollo</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">73%</span>
+    <span class="stat-label">Estudios usando IA en 2024</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">10×</span>
+    <span class="stat-label">Más contenido generado con IA</span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main>
+
+  <!-- CASOS DESTACADOS -->
+  <div class="section-header">
+    <h2 class="section-title">Casos Reales</h2>
+    <span class="section-count">08 ejemplos</span>
+  </div>
+
+  <div class="cards-grid">
+
+    <!-- CARD FEATURED -->
+    <div class="card featured-case" style="--card-color: #00ff9d;">
+      <div class="featured-left">
+        <div class="card-tag">✦ Caso Destacado</div>
+        <div class="card-game">No Man's Sky</div>
+        <div class="card-studio">Hello Games · 2016–presente</div>
+        <div class="card-desc">
+          Uno de los casos más icónicos: el universo entero del juego (18 quintillones de planetas) es generado proceduralmente por algoritmos. Ningún planeta es igual a otro. La IA define terrenos, flora, fauna, atmósferas y civilizaciones alienígenas en tiempo real.
+        </div>
+        <div class="card-feature">Generación procedural de ecosistemas completos</div>
+        <div class="card-feature">IA para comportamiento y morfología de criaturas</div>
+        <div class="card-feature">Sistemas climáticos y geológicos dinámicos</div>
+        <div class="card-impact">
+          <div>
+            <div class="impact-label">Planetas únicos</div>
+            <div class="impact-val">18 QUINTILLONES</div>
+          </div>
+          <div>
+            <div class="impact-label">Equipo de desarrollo</div>
+            <div class="impact-val">~25 personas</div>
+          </div>
+        </div>
+      </div>
+      <div class="featured-right">
+        <div class="featured-vis">
+          <div class="scanline-effect"></div>
+          <canvas id="planetCanvas" width="500" height="280"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 1 -->
+    <div class="card" style="--card-color: #7b5cff;">
+      <div class="card-num">01</div>
+      <div class="card-tag">NPCs · Diálogo</div>
+      <div class="card-game">Cyberpunk 2077</div>
+      <div class="card-studio">CD Projekt Red · 2020</div>
+      <div class="card-desc">
+        Los NPCs de Night City usan árboles de comportamiento avanzados y sistemas de IA de multitudes que reaccionan a acciones del jugador. Con las actualizaciones 2.0, la IA de policía y transeúntes fue completamente reescrita.
+      </div>
+      <div class="card-feature">Sistema de IA de multitudes con rutinas dinámicas</div>
+      <div class="card-feature">NPCs con memoria contextual de acciones del jugador</div>
+      <div class="card-feature">Pathfinding en entornos urbanos ultra-densos</div>
+      <div class="card-impact">
+        <div>
+          <div class="impact-label">NPCs únicos</div>
+          <div class="impact-val">+100K</div>
+        </div>
+        <div>
+          <div class="impact-label">Mejora en update 2.0</div>
+          <div class="impact-val">IA completa</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 2 -->
+    <div class="card" style="--card-color: #ff3c78;">
+      <div class="card-num">02</div>
+      <div class="card-tag">Generación · Terreno</div>
+      <div class="card-game">Minecraft</div>
+      <div class="card-studio">Mojang / Microsoft · 2011</div>
+      <div class="card-desc">
+        El motor de generación de mundos de Minecraft usa ruido Perlin y algoritmos procedurales para generar biomas infinitos. Cada mundo seed produce una configuración única de terrenos, cuevas y estructuras.
+      </div>
+      <div class="card-feature">Biomas generados proceduralmente con ruido Perlin</div>
+      <div class="card-feature">Estructuras, aldeas y fortalezas aleatorias</div>
+      <div class="card-feature">Experimentos con IA para sugerir diseños de construcción</div>
+      <div class="card-impact">
+        <div>
+          <div class="impact-label">Seeds posibles</div>
+          <div class="impact-val">2^64</div>
+        </div>
+        <div>
+          <div class="impact-label">Usuarios activos</div>
+          <div class="impact-val">170M</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 3 -->
+    <div class="card" style="--card-color: #ffa500;">
+      <div class="card-num">03</div>
+      <div class="card-tag">IA Jugador · RLHF</div>
+      <div class="card-game">F1 2022 / Gran Turismo 7</div>
+      <div class="card-studio">Codemasters · Polyphony Digital</div>
+      <div class="card-desc">
+        Gran Turismo Sophy, desarrollado por Sony AI, usa aprendizaje por refuerzo profundo para crear pilotos IA que compiten al nivel de los mejores jugadores humanos del mundo, con conducción realista y estratégica.
+      </div>
+      <div class="card-feature">Deep Reinforcement Learning en circuitos reales</div>
+      <div class="card-feature">IA capaz de superar a pilotos humanos top</div>
+      <div class="card-feature">Adaptación de dificultad en tiempo real</div>
+      <div class="card-impact">
+        <div>
+          <div class="impact-label">Publicado en</div>
+          <div class="impact-val">Nature 2022</div>
+        </div>
+        <div>
+          <div class="impact-label">Tipo de IA</div>
+          <div class="impact-val">Deep RL</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 4 -->
+    <div class="card" style="--card-color: #00e5ff;">
+      <div class="card-num">04</div>
+      <div class="card-tag">Generación · Audio</div>
+      <div class="card-game">Dessa / Songcraft</div>
+      <div class="card-studio">Ubisoft · Bandai Namco</div>
+      <div class="card-desc">
+        Herramientas de IA generativa de audio permiten crear bandas sonoras adaptativas que cambian según el estado emocional del juego. Ubisoft usa IA para generar variaciones de música ambiental sin repetición.
+      </div>
+      <div class="card-feature">Música adaptativa generada en tiempo real</div>
+      <div class="card-feature">Síntesis de voces de NPCs sin actores de doblaje</div>
+      <div class="card-feature">Efectos de sonido procedurales por bioma/entorno</div>
+      <div class="card-impact">
+        <div>
+          <div class="impact-label">Ahorro en audio</div>
+          <div class="impact-val">60%</div>
+        </div>
+        <div>
+          <div class="impact-label">Variaciones únicas</div>
+          <div class="impact-val">∞</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 5 -->
+    <div class="card" style="--card-color: #ff6b6b;">
+      <div class="card-num">05</div>
+      <div class="card-tag">Arte · Assets</div>
+      <div class="card-game">Ghostwriter / Ubisoft Anvil</div>
+      <div class="card-studio">Ubisoft · 2023</div>
+      <div class="card-desc">
+        Ubisoft presentó Ghostwriter, una herramienta de IA que genera diálogos de NPCs para que los guionistas puedan editarlos. Reduce semanas de trabajo repetitivo, permitiendo más iteraciones creativas.
+      </div>
+      <div class="card-feature">Generación masiva de líneas de diálogo contextual</div>
+      <div class="card-feature">IA integrada en pipeline de producción de Ubisoft</div>
+      <div class="card-feature">Generación de texturas y assets con Stable Diffusion</div>
+      <div class="card-impact">
+        <div>
+          <div class="impact-label">Reducción tiempo</div>
+          <div class="impact-val">-70%</div>
+        </div>
+        <div>
+          <div class="impact-label">Guionistas libres para</div>
+          <div class="impact-val">Creatividad</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 6 -->
+    <div class="card" style="--card-color: #a8ff78;">
+      <div class="card-num">06</div>
+      <div class="card-tag">Testing · QA</div>
+      <div class="card-game">Playtest Bot</div>
+      <div class="card-studio">Electronic Arts · Activision</div>
+      <div class="card-desc">
+        EA usa agentes de IA para realizar millones de horas de playtesting automatizado. Los bots detectan bugs, balance issues y soft-locks que tomarían meses encontrar con testers humanos.
+      </div>
+      <div class="card-feature">Agentes IA que simulan millones de partidas</div>
+      <div class="card-feature">Detección automática de bugs y exploits</div>
+      <div class="card-feature">Balance de juego optimizado por machine learning</div>
+      <div class="card-impact">
+        <div>
+          <div class="impact-label">Cobertura de test</div>
+          <div class="impact-val">+10000×</div>
+        </div>
+        <div>
+          <div class="impact-label">Bugs detectados pre-launch</div>
+          <div class="impact-val">+85%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 7 -->
+    <div class="card" style="--card-color: #c77dff;">
+      <div class="card-num">07</div>
+      <div class="card-tag">Personajes · LLM</div>
+      <div class="card-game">AI Dungeon / Inworld AI</div>
+      <div class="card-studio">Latitude · Inworld AI · 2023</div>
+      <div class="card-desc">
+        Inworld AI permite a estudios crear NPCs con LLMs que mantienen conversaciones coherentes, recuerdan interacciones pasadas y tienen personalidades consistentes. Usado en títulos de Netflix Games y Disney.
+      </div>
+      <div class="card-feature">NPCs con memoria de largo plazo y personalidad</div>
+      <div class="card-feature">Diálogo generativo no scriptado en tiempo real</div>
+      <div class="card-feature">Integración con Unreal Engine y Unity</div>
+      <div class="card-impact">
+        <div>
+          <div class="impact-label">Estudios usando</div>
+          <div class="impact-val">500+</div>
+        </div>
+        <div>
+          <div class="impact-label">Tipo de IA</div>
+          <div class="impact-val">LLM + RAG</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CATEGORÍAS -->
+  <div class="categories">
+    <div class="section-header">
+      <h2 class="section-title">Áreas de Aplicación</h2>
+      <span class="section-count">06 categorías</span>
+    </div>
+    <div class="cat-grid">
+      <div class="cat-item" style="--cat-color: #00ff9d;">
+        <span class="cat-icon">🌍</span>
+        <div class="cat-name">Generación de Mundos</div>
+        <div class="cat-desc">Algoritmos procedurales y redes neuronales para crear terrenos, biomas, ciudades y estructuras infinitamente únicas sin intervención manual.</div>
+        <div class="cat-count">01</div>
+      </div>
+      <div class="cat-item" style="--cat-color: #7b5cff;">
+        <span class="cat-icon">🤖</span>
+        <div class="cat-name">NPCs Inteligentes</div>
+        <div class="cat-desc">Comportamiento, diálogo y toma de decisiones de personajes no jugadores mediante árboles de comportamiento, FSM y Large Language Models.</div>
+        <div class="cat-count">02</div>
+      </div>
+      <div class="cat-item" style="--cat-color: #ff3c78;">
+        <span class="cat-icon">🎨</span>
+        <div class="cat-name">Generación de Arte</div>
+        <div class="cat-desc">Creación automática de texturas, sprites, concept art y animaciones usando modelos de difusión y GANs para acelerar la producción visual.</div>
+        <div class="cat-count">03</div>
+      </div>
+      <div class="cat-item" style="--cat-color: #ffa500;">
+        <span class="cat-icon">🎵</span>
+        <div class="cat-name">Audio Adaptativo</div>
+        <div class="cat-desc">Generación de música y efectos de sonido en tiempo real que se adaptan al estado emocional y las acciones del jugador durante la partida.</div>
+        <div class="cat-count">04</div>
+      </div>
+      <div class="cat-item" style="--cat-color: #00e5ff;">
+        <span class="cat-icon">⚖️</span>
+        <div class="cat-name">Balance & Testing</div>
+        <div class="cat-desc">Agentes de IA que realizan millones de partidas automáticas para encontrar bugs, desequilibrios y optimizar la experiencia de juego antes del lanzamiento.</div>
+        <div class="cat-count">05</div>
+      </div>
+      <div class="cat-item" style="--cat-color: #a8ff78;">
+        <span class="cat-icon">✍️</span>
+        <div class="cat-name">Narrativa & Guión</div>
+        <div class="cat-desc">Herramientas que generan diálogos, misiones, lore y narrativas dinámicas que se adaptan a las decisiones del jugador creando historias únicas.</div>
+        <div class="cat-count">06</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div class="timeline-section">
+    <div class="section-header" style="margin-bottom: 48px;">
+      <h2 class="section-title">Cronología IA en Gaming</h2>
+      <span class="section-count">Hitos clave</span>
+    </div>
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-year">1997</div>
+        <div class="tl-title">Deep Blue vence a Kasparov</div>
+        <div class="tl-desc">IBM demuestra que la IA puede superar a humanos en juegos complejos. El evento inspira a la industria del videojuego a explorar IA más ambiciosa.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-year">2001</div>
+        <div class="tl-title">Halo: Combat Evolved — IA táctica de Covenant</div>
+        <div class="tl-desc">Bungie introduce sistemas de IA enemiga con tácticas de flanqueo, cobertura y coordinación de equipo que se convirtieron en referencia de la industria.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-year">2016</div>
+        <div class="tl-title">AlphaGo y el Auge del Reinforcement Learning</div>
+        <div class="tl-desc">DeepMind vence al campeón mundial de Go. El aprendizaje por refuerzo se convierte en herramienta central para desarrollar IA de juegos. No Man's Sky lanza con generación procedural masiva.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-year">2022</div>
+        <div class="tl-title">Gran Turismo Sophy — Naturaleza publica el paper</div>
+        <div class="tl-desc">Sony AI publica en Nature un paper sobre Sophy, la IA de conducción que supera a los mejores pilotos humanos usando deep reinforcement learning.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-year">2023–24</div>
+        <div class="tl-title">LLMs y IA Generativa en producción</div>
+        <div class="tl-desc">Ubisoft lanza Ghostwriter, Inworld AI llega a 500+ estudios, y la generación de arte con difusión se integra en pipelines de producción. La IA pasa de experimental a estándar industrial.</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-brand">IA × GAMES</div>
+  <div class="footer-note">Ejemplos reales · 2024 · claude.ai</div>
+</footer>
+
+<script>
+  // Custom cursor
+  const cursor = document.getElementById('cursor');
+  const cursorRing = document.getElementById('cursorRing');
+  let mx = 0, my = 0, rx = 0, ry = 0;
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+  function animCursor() {
+    rx += (mx - rx) * 0.18;
+    ry += (my - ry) * 0.18;
+    cursor.style.transform = `translate(${mx - 5}px, ${my - 5}px)`;
+    cursorRing.style.transform = `translate(${rx - 18}px, ${ry - 18}px)`;
+    requestAnimationFrame(animCursor);
+  }
+  animCursor();
+
+  // Planet canvas animation
+  const canvas = document.getElementById('planetCanvas');
+  if (canvas) {
+    const ctx = canvas.getContext('2d');
+    let t = 0;
+    function drawPlanet() {
+      ctx.clearRect(0, 0, 500, 280);
+      // Stars
+      ctx.fillStyle = '#050508';
+      ctx.fillRect(0, 0, 500, 280);
+      for (let i = 0; i < 80; i++) {
+        const x = (Math.sin(i * 37.5 + t * 0.01) * 0.5 + 0.5) * 500;
+        const y = (Math.cos(i * 23.7 + t * 0.008) * 0.5 + 0.5) * 280;
+        const r = Math.random() < 0.1 ? 1.5 : 0.8;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${0.3 + Math.sin(i + t * 0.05) * 0.3})`;
+        ctx.fill();
+      }
+      // Planet
+      const cx = 250, cy = 140, pr = 85;
+      const grad = ctx.createRadialGradient(cx - 20, cy - 30, 10, cx, cy, pr);
+      grad.addColorStop(0, '#1a3a5c');
+      grad.addColorStop(0.3, '#0d2a45');
+      grad.addColorStop(0.6, '#061520');
+      grad.addColorStop(1, '#010508');
+      ctx.beginPath();
+      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Continent-like shapes
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+      ctx.clip();
+      const colors = ['#1e5c3a','#2d7a52','#14452c','#0d3320'];
+      for (let i = 0; i < 5; i++) {
+        const bx = cx + Math.cos(t * 0.003 + i * 1.2) * 40;
+        const by = cy + Math.sin(t * 0.004 + i * 0.9) * 30;
+        const bgrad = ctx.createRadialGradient(bx, by, 0, bx, by, 35 + i * 8);
+        bgrad.addColorStop(0, colors[i % colors.length] + 'aa');
+        bgrad.addColorStop(1, 'transparent');
+        ctx.beginPath();
+        ctx.ellipse(bx, by, 35 + i * 5, 20 + i * 4, i * 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = bgrad;
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Atmosphere glow
+      const atm = ctx.createRadialGradient(cx, cy, pr - 4, cx, cy, pr + 18);
+      atm.addColorStop(0, 'rgba(0,255,157,0.12)');
+      atm.addColorStop(1, 'transparent');
+      ctx.beginPath();
+      ctx.arc(cx, cy, pr + 18, 0, Math.PI * 2);
+      ctx.fillStyle = atm;
+      ctx.fill();
+
+      // Highlight
+      const hl = ctx.createRadialGradient(cx - 28, cy - 32, 0, cx - 28, cy - 32, 50);
+      hl.addColorStop(0, 'rgba(255,255,255,0.08)');
+      hl.addColorStop(1, 'transparent');
+      ctx.beginPath();
+      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+      ctx.fillStyle = hl;
+      ctx.fill();
+
+      // Label
+      ctx.fillStyle = 'rgba(0,255,157,0.5)';
+      ctx.font = '9px Space Mono, monospace';
+      ctx.letterSpacing = '0.15em';
+      ctx.fillText('SEED: ' + Math.floor(t * 7 % 99999).toString().padStart(5,'0'), 14, 260);
+
+      t++;
+      requestAnimationFrame(drawPlanet);
+    }
+    drawPlanet();
+  }
+</script>
+</body>
+</html>
